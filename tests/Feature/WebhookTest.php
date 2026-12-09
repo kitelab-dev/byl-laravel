@@ -156,12 +156,12 @@ it('webhook route нь тохируулсан хаяг дээр бүртгэгд
 it('банкны шилжүүлгийн event-үүдийг хувиргана', function (WebhookEventType $type, string $class) {
     Event::fake();
 
-    $webhook = FakeWebhook::make($type, 'payment', PaymentFactory::awaitingVerification(['id' => 4021]));
+    $webhook = FakeWebhook::make($type, 'payment', PaymentFactory::awaitingVerification(['id' => '01a25409-5371-7204-8195-f72e983ae2f7']));
 
     $this->postJson(route('byl.webhook'), $webhook->payload(), $webhook->headers())->assertOk();
 
     Event::assertDispatched($class, function ($event) {
-        expect($event->payment->id)->toBe(4021)
+        expect($event->payment->id)->toBe('01a25409-5371-7204-8195-f72e983ae2f7')
             ->and($event->payment->reference)->toBe('482913')
             ->and($event->payment->isPending())->toBeTrue()
             ->and($event->payment->isPaid())->toBeFalse()

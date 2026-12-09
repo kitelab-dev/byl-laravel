@@ -23,6 +23,9 @@ class CheckoutBuilder implements Arrayable
     /** @var array<int, array{amount: float|int, description: string}> */
     protected array $discounts = [];
 
+    /** @var array<int, array<string, mixed>> */
+    protected array $customFields = [];
+
     public function __construct(protected ?Checkouts $checkouts = null) {}
 
     public function successUrl(string $url): static
@@ -121,6 +124,59 @@ class CheckoutBuilder implements Arrayable
         return $this;
     }
 
+    /**
+     * Харилцагч дүнгээ өөрөө оруулна (хандив, урьдчилгаа гэх мэт). Checkout
+     * яг нэг item-тэй, тоо ширхэг нь 1 байх ёстой; санал болгох дүнгүүд
+     * (6 хүртэл) хязгаар дотор байна.
+     *
+     * @param  array<int, float|int>  $presetAmounts
+     */
+    public function openAmount(float|int|null $min = null, float|int|null $max = null, array $presetAmounts = []): static
+    {
+        $this->attributes['open_amount'] = true;
+        $this->attributes['min_amount'] = $min;
+        $this->attributes['max_amount'] = $max;
+        $this->attributes['preset_amounts'] = array_values($presetAmounts);
+
+        return $this;
+    }
+
+    /**
+     * Харилцагчаас асуух нэмэлт талбар (3 хүртэл). `$type`: `text`,
+     * `numeric`, `dropdown`. Dropdown-ийн сонголтыг label-ийн жагсаалт эсвэл
+     * `['label' => ..., 'value' => ...]` хэлбэрээр өгнө. `$key` өгөөгүй бол
+     * Byl label-аас үүсгэнэ; хариултыг `Data\Checkout::customFieldValue($key)`.
+     *
+     * @param  array<int, string|array{label: string, value?: string}>  $options
+     */
+    public function customField(
+        string $label,
+        string $type = 'text',
+        ?string $key = null,
+        bool $optional = false,
+        array $options = [],
+    ): static {
+        $field = array_filter([
+            'key' => $key,
+            'label' => $label,
+            'type' => $type,
+            'optional' => $optional,
+        ], fn ($value) => $value !== null);
+
+        if ($options !== []) {
+            $field['dropdown'] = [
+                'options' => array_map(
+                    fn ($option) => is_array($option) ? $option : ['label' => (string) $option],
+                    array_values($options),
+                ),
+            ];
+        }
+
+        $this->customFields[] = $field;
+
+        return $this;
+    }
+
     public function collectPhoneNumber(bool $collect = true): static
     {
         $this->attributes['phone_number_collection'] = $collect;
@@ -191,6 +247,8 @@ class CheckoutBuilder implements Arrayable
             ...$this->attributes,
             'items' => $this->items,
             'discounts' => $this->discounts,
+            // `with()` / options-оор дамжуулсныг fluent `customField()` нэмээгүй үед хадгална.
+            'custom_fields' => $this->customFields ?: ($this->attributes['custom_fields'] ?? []),
         ], fn ($value) => $value !== [] && $value !== null);
     }
 

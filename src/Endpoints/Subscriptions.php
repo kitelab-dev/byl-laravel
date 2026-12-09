@@ -103,6 +103,33 @@ class Subscriptions extends Endpoint
     }
 
     /**
+     * Одоогийн мөчлөг дуусахад өөр давтагдах үнэ рүү шилжихээр товлоно —
+     * одоо юу ч нэхэмжлэхгүй, харилцагч мөчлөг дуустал одоогийн багцаараа
+     * үргэлжилж, дараагийн сунгалт шинэ үнээр нэхэмжлэгдэнэ. Захиалгын
+     * өөрийн үнийг өгвөл товлолтыг цуцална.
+     *
+     * `$price` нь үнийн ID эсвэл lookup key (жш: `growth_yearly`). Туршилтын,
+     * цуцлах хүсэлттэй, мөчлөг нь дууссан эсвэл дараагийн мөчлөг нь аль
+     * хэдийн төлөгдсөн захиалга дээр Byl `ValidationException` буцаана.
+     */
+    public function schedule(int|string $id, int|string $price): Subscription
+    {
+        return Subscription::fromArray($this->client->data(
+            $this->client->post("subscriptions/{$id}/schedule", $this->priceParameter($price))
+        ));
+    }
+
+    /**
+     * Товлосон шилжилтийг цуцална — захиалга одоогийн үнээрээ сунгагдана.
+     */
+    public function cancelSchedule(int|string $id): Subscription
+    {
+        return Subscription::fromArray(
+            $this->client->data($this->client->delete("subscriptions/{$id}/schedule"))
+        );
+    }
+
+    /**
      * Byl нь үнийг ID (`price_id`) эсвэл lookup key (`price`) хоёр хэлбэрээр
      * хүлээж авдаг — тоо мэт утгыг ID гэж үзнэ.
      *

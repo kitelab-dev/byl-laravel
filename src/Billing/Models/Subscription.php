@@ -205,6 +205,25 @@ class Subscription extends Model
     }
 
     /**
+     * Одоогийн мөчлөг дуусахад өөр үнэ рүү шилжихээр товлоно (жш: багц
+     * бууруулах) — одоо юу ч төлүүлэхгүй, дараагийн сунгалт шинэ үнээр.
+     * Шууд солих бол `swapCheckout()`. Товлолтыг Byl хадгалдаг тул
+     * `asBylSubscription()->scheduledPrice`-аар уншина.
+     */
+    public function swapAtPeriodEnd(int|string $price): static
+    {
+        return $this->syncFrom(Byl::subscriptions()->schedule($this->byl_id, $price));
+    }
+
+    /**
+     * Товлосон шилжилтийг цуцална — одоогийн үнээрээ сунгагдана.
+     */
+    public function cancelScheduledSwap(): static
+    {
+        return $this->syncFrom(Byl::subscriptions()->cancelSchedule($this->byl_id));
+    }
+
+    /**
      * Byl дээрх хамгийн сүүлийн төлөвийг татаж авна.
      */
     public function asBylSubscription(): SubscriptionData

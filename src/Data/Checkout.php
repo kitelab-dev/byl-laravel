@@ -18,6 +18,9 @@ final class Checkout extends Data implements Responsable
      * @param  Collection<int, CheckoutItem>  $items
      * @param  Collection<int, CouponCode>  $couponCodes
      * @param  array<string, mixed>  $raw
+     * @param  bool  $openAmount  Харилцагч дүнгээ өөрөө оруулдаг checkout.
+     * @param  array<int, float>  $presetAmounts  Нээлттэй дүнгийн санал болгох дүнгүүд.
+     * @param  array<int, array<string, mixed>>  $customFields  Асуух нэмэлт талбарууд ба хариулт (`value`).
      */
     public function __construct(
         public readonly ?int $id,
@@ -41,6 +44,11 @@ final class Checkout extends Data implements Responsable
         public readonly ?Carbon $createdAt,
         public readonly ?Carbon $updatedAt,
         array $raw = [],
+        public readonly bool $openAmount = false,
+        public readonly ?float $minAmount = null,
+        public readonly ?float $maxAmount = null,
+        public readonly array $presetAmounts = [],
+        public readonly array $customFields = [],
     ) {
         parent::__construct($raw);
     }
@@ -80,6 +88,18 @@ final class Checkout extends Data implements Responsable
             createdAt: self::date(Arr::get($data, 'created_at')),
             updatedAt: self::date(Arr::get($data, 'updated_at')),
             raw: $data,
+            openAmount: (bool) Arr::get($data, 'open_amount', false),
+            minAmount: self::number(Arr::get($data, 'min_amount')),
+            maxAmount: self::number(Arr::get($data, 'max_amount')),
+            presetAmounts: collect(Arr::get($data, 'preset_amounts') ?? [])
+                ->filter(fn ($amount) => is_numeric($amount))
+                ->map(fn ($amount) => (float) $amount)
+                ->values()
+                ->all(),
+            customFields: collect(Arr::get($data, 'custom_fields') ?? [])
+                ->filter(fn ($field) => is_array($field))
+                ->values()
+                ->all(),
         );
     }
 
@@ -95,6 +115,20 @@ final class Checkout extends Data implements Responsable
     public function isPending(): bool
     {
         return $this->status?->isPending() ?? false;
+    }
+
+    /**
+     * Харилцагчийн нэмэлт талбарт өгсөн хариулт (`custom_fields[].value`).
+     */
+    public function customFieldValue(string $key): ?string
+    {
+        foreach ($this->customFields as $field) {
+            if (($field['key'] ?? null) === $key) {
+                return isset($field['value']) ? (string) $field['value'] : null;
+            }
+        }
+
+        return null;
     }
 
     public function isExpired(): bool

@@ -53,6 +53,28 @@ abstract class Data implements Arrayable, JsonSerializable
     }
 
     /**
+     * Byl `metadata`-г үргэлж JSON объект (`{}`) хэлбэрээр илгээдэг.
+     *
+     * @return array<string, string>
+     */
+    protected static function metadata(mixed $value): array
+    {
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $metadata = [];
+
+        foreach ($value as $key => $item) {
+            if (is_scalar($item)) {
+                $metadata[(string) $key] = (string) $item;
+            }
+        }
+
+        return $metadata;
+    }
+
+    /**
      * @template T of \BackedEnum
      *
      * @param  class-string<T>  $enum

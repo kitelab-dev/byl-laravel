@@ -10,6 +10,9 @@ final class Subscription extends Data
 {
     /**
      * @param  array<string, mixed>  $raw
+     * @param  ScheduledPrice|null  $scheduledPrice  Мөчлөгийн төгсгөлд шилжихээр товлосон үнэ.
+     * @param  Carbon|null  $graceEndsAt  Төлөгдөөгүй сунгалтын grace хоног дуусах үе.
+     * @param  bool|null  $entitled  Byl-ийн тооцсон эрх (хуучин хариунд байхгүй бол `null`).
      */
     public function __construct(
         public readonly ?int $id,
@@ -30,6 +33,9 @@ final class Subscription extends Data
         public readonly ?Carbon $createdAt,
         public readonly ?Carbon $updatedAt,
         array $raw = [],
+        public readonly ?ScheduledPrice $scheduledPrice = null,
+        public readonly ?Carbon $graceEndsAt = null,
+        public readonly ?bool $entitled = null,
     ) {
         parent::__construct($raw);
     }
@@ -41,6 +47,8 @@ final class Subscription extends Data
     {
         $customer = Arr::get($data, 'customer');
         $price = Arr::get($data, 'price');
+        $scheduledPrice = Arr::get($data, 'scheduled_price');
+        $entitled = Arr::get($data, 'entitled');
 
         // Webhook payload-д бүтээгдэхүүн тусдаа, API-д үнийн дор ирдэг.
         $product = Arr::get($data, 'product') ?? Arr::get($data, 'price.product');
@@ -77,16 +85,41 @@ final class Subscription extends Data
             createdAt: self::date(Arr::get($data, 'created_at')),
             updatedAt: self::date(Arr::get($data, 'updated_at')),
             raw: $data,
+            scheduledPrice: is_array($scheduledPrice) && $scheduledPrice !== []
+                ? ScheduledPrice::fromArray($scheduledPrice)
+                : null,
+            graceEndsAt: self::date(Arr::get($data, 'grace_ends_at')),
+            entitled: $entitled === null ? null : (bool) $entitled,
         );
     }
 
     /**
-     * Хэрэглэгчид эрх нээлттэй байх ёстой эсэх. `canceled`-аас бусад бүх
-     * төлөв (trialing, active, past_due) эрхтэйд тооцогдоно.
+     * Хэрэглэгчид эрх нээлттэй байх ёстой эсэх. Byl-ийн тооцсон `entitled`
+     * ирсэн бол түүгээр — мөчлөг ба grace хоног дууссаныг төлөв шилжихээс
+     * өмнө ч тусгадаг. Ирээгүй бол төлөвөөр: `canceled`-аас бусад бүх төлөв
+     * (trialing, active, past_due) эрхтэй.
      */
     public function isEntitled(): bool
     {
-        return $this->status?->isEntitled() ?? false;
+        return $this->entitled ?? $this->status?->isEntitled() ?? false;
+    }
+
+    /**
+     * Мөчлөгийн төгсгөлд өөр үнэ рүү шилжихээр товлосон эсэх.
+     */
+    public function hasScheduledPrice(): bool
+    {
+        return $this->scheduledPrice !== null;
+    }
+
+    /**
+     * Мөчлөг дууссан ч төлөгдөөгүй сунгалтын grace хоногоор эрх үргэлжилж байгаа эсэх.
+     */
+    public function inGracePeriod(): bool
+    {
+        return $this->graceEndsAt !== null
+            && $this->currentPeriodEnd?->isPast() === true
+            && $this->graceEndsAt->isFuture();
     }
 
     public function isActive(): bool

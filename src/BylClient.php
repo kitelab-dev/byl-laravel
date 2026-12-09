@@ -6,6 +6,7 @@ use Byl\Laravel\Endpoints\BillingPortal;
 use Byl\Laravel\Endpoints\Checkouts;
 use Byl\Laravel\Endpoints\Customers;
 use Byl\Laravel\Endpoints\Invoices;
+use Byl\Laravel\Endpoints\Payments;
 use Byl\Laravel\Endpoints\Subscriptions;
 use Byl\Laravel\Exceptions\ApiException;
 use Byl\Laravel\Exceptions\ConfigurationException;
@@ -60,6 +61,11 @@ class BylClient
     public function billingPortal(): BillingPortal
     {
         return new BillingPortal($this);
+    }
+
+    public function payments(): Payments
+    {
+        return new Payments($this);
     }
 
     /**

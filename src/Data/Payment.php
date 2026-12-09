@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
  * Нэг төлбөрийн оролдлого. Банкны шилжүүлгийн (`bank_transfer`) үед
  * `payment.awaiting_verification` ба `payment.verification_due` webhook-оор
  * ирнэ — тэр үед `reference` нь харилцагчийн шилжүүлгийн 6 оронтой лавлагаа,
- * бусад driver дээр `transaction_id` байна.
+ * бусад driver дээр `transaction_id` байна. `id` нь UUID.
  */
 final class Payment extends Data
 {
@@ -19,7 +19,7 @@ final class Payment extends Data
      * @param  array<string, mixed>  $raw
      */
     public function __construct(
-        public readonly ?int $id,
+        public readonly ?string $id,
         public readonly ?int $projectId,
         public readonly ?PaymentStatus $status,
         public readonly ?string $driver,
@@ -47,18 +47,26 @@ final class Payment extends Data
     {
         $payable = Arr::get($data, 'payable');
 
+        // `POST payments`-ийн хариу төлбөрийг model хэлбэрээр нь буцаадаг —
+        // банкны шилжүүлгийн мэдээлэл тэр үед `driver_data` дотор байна.
+        $driverData = Arr::get($data, 'driver_data');
+        $driverData = is_array($driverData) ? $driverData : [];
+
         return new self(
-            id: Arr::get($data, 'id') !== null ? (int) Arr::get($data, 'id') : null,
+            // Byl-ийн төлбөрийн ID нь UUID.
+            id: Arr::get($data, 'id') !== null ? (string) Arr::get($data, 'id') : null,
             projectId: Arr::get($data, 'project_id') !== null ? (int) Arr::get($data, 'project_id') : null,
             status: self::enum(PaymentStatus::class, Arr::get($data, 'status')),
             driver: Arr::get($data, 'driver'),
             amount: self::number(Arr::get($data, 'amount')),
             description: Arr::get($data, 'description'),
             // Банкны шилжүүлэг дээр `reference`, бусад driver дээр `transaction_id`.
-            reference: Arr::get($data, 'reference') ?? Arr::get($data, 'transaction_id'),
-            bankName: Arr::get($data, 'bank_name'),
-            accountNumber: Arr::get($data, 'account_number'),
-            claimedAt: self::date(Arr::get($data, 'claimed_at')),
+            reference: Arr::get($data, 'reference')
+                ?? Arr::get($driverData, 'reference')
+                ?? Arr::get($data, 'transaction_id'),
+            bankName: Arr::get($data, 'bank_name') ?? Arr::get($driverData, 'bank_name'),
+            accountNumber: Arr::get($data, 'account_number') ?? Arr::get($driverData, 'account_number'),
+            claimedAt: self::date(Arr::get($data, 'claimed_at') ?? Arr::get($driverData, 'claimed_at')),
             expiresAt: self::date(Arr::get($data, 'expires_at')),
             customerEmail: Arr::get($data, 'customer_email'),
             phoneNumber: Arr::get($data, 'phone_number'),
@@ -92,12 +100,14 @@ final class Payment extends Data
      */
     public function payableType(): ?string
     {
-        return Arr::get($this->payable ?? [], 'type');
+        // `POST payments`-ийн хариу `payable` объектгүй, model-ийн
+        // `payable_type` / `payable_id` талбартай ирдэг.
+        return Arr::get($this->payable ?? [], 'type') ?? $this->raw('payable_type');
     }
 
     public function payableId(): int|string|null
     {
-        return Arr::get($this->payable ?? [], 'id');
+        return Arr::get($this->payable ?? [], 'id') ?? $this->raw('payable_id');
     }
 
     public function payableUrl(): ?string

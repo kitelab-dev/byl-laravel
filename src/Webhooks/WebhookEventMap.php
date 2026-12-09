@@ -9,12 +9,15 @@ use Byl\Laravel\Events\InvoicePaid;
 use Byl\Laravel\Events\InvoiceVoided;
 use Byl\Laravel\Events\PaymentAwaitingVerification;
 use Byl\Laravel\Events\PaymentVerificationDue;
+use Byl\Laravel\Events\ProductStockLow;
 use Byl\Laravel\Events\SubscriptionCanceled;
 use Byl\Laravel\Events\SubscriptionCreated;
+use Byl\Laravel\Events\SubscriptionGraceEnding;
 use Byl\Laravel\Events\SubscriptionPastDue;
 use Byl\Laravel\Events\SubscriptionRenewalDue;
 use Byl\Laravel\Events\SubscriptionRenewed;
 use Byl\Laravel\Events\SubscriptionUpdated;
+use Byl\Laravel\Events\SubscriptionWinbackDue;
 
 /**
  * Byl-ийн event төрлийг SDK-ийн Laravel event класстай холбоно.
@@ -38,6 +41,13 @@ class WebhookEventMap
             WebhookEventType::SubscriptionRenewalDue => new SubscriptionRenewalDue($event->subscription(), $event),
             WebhookEventType::SubscriptionPastDue => new SubscriptionPastDue($event->subscription(), $event),
             WebhookEventType::SubscriptionCanceled => new SubscriptionCanceled($event->subscription(), $event),
+            WebhookEventType::SubscriptionGraceEnding => new SubscriptionGraceEnding($event->subscription(), $event),
+            WebhookEventType::SubscriptionWinbackDue => new SubscriptionWinbackDue($event->subscription(), $event),
+            WebhookEventType::ProductStockLow => new ProductStockLow(
+                $event->product(),
+                is_numeric($event->raw('data.object.stock')) ? (int) $event->raw('data.object.stock') : null,
+                $event,
+            ),
             WebhookEventType::PaymentAwaitingVerification => new PaymentAwaitingVerification($event->payment(), $event),
             WebhookEventType::PaymentVerificationDue => new PaymentVerificationDue($event->payment(), $event),
             default => null,

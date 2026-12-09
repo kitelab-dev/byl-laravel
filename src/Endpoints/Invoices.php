@@ -4,6 +4,7 @@ namespace Byl\Laravel\Endpoints;
 
 use Byl\Laravel\Data\DeletedInvoice;
 use Byl\Laravel\Data\Invoice;
+use Byl\Laravel\Exceptions\NotFoundException;
 
 /**
  * Нэхэмжлэх — https://byl.mn/docs/api/invoices
@@ -14,7 +15,8 @@ class Invoices extends Endpoint
      * Шинэ нэхэмжлэх үүсгэнэ.
      *
      * Дэмждэг талбарууд: `amount` (заавал), `description`, `auto_advance`,
-     * `due_date`, `customer_id`.
+     * `due_date`, `customer_id`, `client_reference_id` (өөрийн системийн
+     * захиалгын дугаар, 48 тэмдэгт хүртэл).
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -42,6 +44,31 @@ class Invoices extends Endpoint
         return Invoice::fromArray(
             $this->client->data($this->client->get("invoices/{$id}"))
         );
+    }
+
+    /**
+     * Өөрийн системийн захиалгын дугаараар (`client_reference_id`) лавлана.
+     * Нэг дугаараар хэд хэдэн нэхэмжлэх үүссэн бол хамгийн сүүлийнх нь ирнэ.
+     *
+     * @throws NotFoundException олдоогүй бол
+     */
+    public function findByClientReferenceId(string $clientReferenceId): Invoice
+    {
+        return Invoice::fromArray($this->client->data(
+            $this->client->get('invoices/by-client-reference-id/'.rawurlencode($clientReferenceId))
+        ));
+    }
+
+    /**
+     * Захиалгын дугаараар лавлаж, олдоогүй бол `null` буцаана.
+     */
+    public function findByClientReferenceIdOrNull(string $clientReferenceId): ?Invoice
+    {
+        try {
+            return $this->findByClientReferenceId($clientReferenceId);
+        } catch (NotFoundException) {
+            return null;
+        }
     }
 
     /**

@@ -33,6 +33,11 @@ jobs:
 
       - name: Install dependencies
         run: |
+          # Every Laravel 11 release now carries a security advisory, and Composer
+          # refuses to install those by default. CI still tests the supported range.
+          if [ "${{ matrix.laravel }}" = "11.*" ]; then
+            composer config policy.advisories.block false
+          fi
           composer require "laravel/framework:${{ matrix.laravel }}" --dev --no-interaction --no-update
           composer update --prefer-dist --no-interaction --no-progress
 

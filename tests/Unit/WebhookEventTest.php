@@ -80,7 +80,7 @@ it('webhook дахь subscription-ийн бүтээгдэхүүнийг унши
 });
 
 it('банкны шилжүүлгийн event-үүдийг Payment DTO болгон уншина', function (string $type) {
-    $webhook = FakeWebhook::make($type, 'payment', PaymentFactory::awaitingVerification(['id' => 4021]));
+    $webhook = FakeWebhook::make($type, 'payment', PaymentFactory::awaitingVerification(['id' => '01a25409-5371-7204-8195-f72e983ae2f7']));
 
     $event = WebhookEvent::fromArray($webhook->payload());
 
@@ -88,7 +88,7 @@ it('банкны шилжүүлгийн event-үүдийг Payment DTO болг�
         ->and($event->type())->toBe(WebhookEventType::from($type))
         ->and($event->object)->toBe('payment')
         ->and($event->resource())->toBeInstanceOf(Payment::class)
-        ->and($event->payment()->id)->toBe(4021)
+        ->and($event->payment()->id)->toBe('01a25409-5371-7204-8195-f72e983ae2f7')
         ->and($event->payment()->status)->toBe(PaymentStatus::Pending)
         ->and($event->payment()->reference)->toBe('482913')
         ->and($event->payment()->isBankTransfer())->toBeTrue()

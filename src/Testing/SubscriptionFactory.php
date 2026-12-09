@@ -18,7 +18,7 @@ class SubscriptionFactory
      */
     public static function make(array $attributes = []): array
     {
-        return array_merge([
+        $subscription = array_merge([
             'id' => $attributes['id'] ?? 4,
             'price' => [
                 'id' => 3,
@@ -27,6 +27,7 @@ class SubscriptionFactory
                 'unit_amount' => 30000,
                 'recurring_interval' => 'month',
                 'recurring_interval_count' => 1,
+                'metadata' => [],
             ],
             'status' => 'active',
             'is_test' => false,
@@ -34,6 +35,7 @@ class SubscriptionFactory
                 'id' => 7,
                 'name' => 'Starter багц',
                 'client_reference_id' => null,
+                'metadata' => [],
             ],
             'customer' => [
                 'id' => 12,
@@ -48,7 +50,42 @@ class SubscriptionFactory
             'trial_ends_at' => null,
             'current_period_end' => Carbon::now()->addMonth()->toJSON(),
             'current_period_start' => Carbon::now()->subDays(2)->toJSON(),
+            'scheduled_price' => null,
+            'grace_ends_at' => null,
         ], $attributes);
+
+        // Byl `entitled`-ийг төлөвөөс (ба мөчлөгөөс) тооцдог — тестэд
+        // өгөөгүй бол төлөвтэй зөрчилдөхгүйгээр бөглөнө.
+        $subscription['entitled'] ??= ($subscription['status'] ?? null) !== 'canceled';
+
+        return $subscription;
+    }
+
+    /**
+     * Мөчлөгийн төгсгөлд өөр үнэ рүү шилжихээр товлосон захиалга.
+     *
+     * @param  array<string, mixed>  $price  Товлосон үнийн талбарууд.
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    public static function withScheduledPrice(array $price = [], array $attributes = []): array
+    {
+        $subscription = self::make($attributes);
+
+        $subscription['scheduled_price'] = array_merge([
+            'id' => 5,
+            'type' => 'recurring',
+            'unit_amount' => 20000,
+            'recurring_interval' => 'month',
+            'recurring_interval_count' => 1,
+            'lookup_key' => 'basic_monthly',
+            'metadata' => [],
+            'product' => $subscription['product'],
+            'starts_at' => $subscription['current_period_end'],
+            'paid' => false,
+        ], $price);
+
+        return $subscription;
     }
 
     /**

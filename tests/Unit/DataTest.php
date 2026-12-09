@@ -213,7 +213,7 @@ it('checkout webhook-ийн бодит payload-аас харилцагч ба it
 it('банкны шилжүүлгийн payment payload-ыг бүрэн уншина', function () {
     // Byl-ээс ирсэн `payment.awaiting_verification` event-ийн `data.object`.
     $payment = Payment::fromArray([
-        'id' => 4021,
+        'id' => '01a25409-5371-7204-8195-f72e983ae2f7',
         'project_id' => 712,
         'status' => 'pending',
         'driver' => 'bank_transfer',
@@ -236,7 +236,7 @@ it('банкны шилжүүлгийн payment payload-ыг бүрэн унши
         ],
     ]);
 
-    expect($payment->id)->toBe(4021)
+    expect($payment->id)->toBe('01a25409-5371-7204-8195-f72e983ae2f7')
         ->and($payment->projectId)->toBe(712)
         ->and($payment->status)->toBe(PaymentStatus::Pending)
         ->and($payment->isPending())->toBeTrue()
@@ -283,7 +283,7 @@ it('нэхэмжлэхийн payment дээр payable дугаарыг унши�
 it('дутуу талбартай payment дээр ч бүтэн объект үүсгэнэ', function () {
     $payment = Payment::fromArray(['id' => 9]);
 
-    expect($payment->id)->toBe(9)
+    expect($payment->id)->toBe('9')
         ->and($payment->status)->toBeNull()
         ->and($payment->amount)->toBeNull()
         ->and($payment->reference)->toBeNull()
