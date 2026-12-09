@@ -9,6 +9,7 @@ use Illuminate\Support\Arr;
 final class Price extends Data
 {
     /**
+     * @param  array<string, string>  $metadata  Merchant-ийн тодорхойлсон key/value.
      * @param  array<string, mixed>  $raw
      */
     public function __construct(
@@ -20,6 +21,7 @@ final class Price extends Data
         public readonly ?string $lookupKey,
         public readonly ?Product $product,
         array $raw = [],
+        public readonly array $metadata = [],
     ) {
         parent::__construct($raw);
     }
@@ -42,6 +44,7 @@ final class Price extends Data
             lookupKey: Arr::get($data, 'lookup_key'),
             product: is_array($product) ? Product::fromArray($product) : null,
             raw: $data,
+            metadata: self::metadata(Arr::get($data, 'metadata')),
         );
     }
 

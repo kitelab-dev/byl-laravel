@@ -7,6 +7,7 @@ use Illuminate\Support\Arr;
 final class Product extends Data
 {
     /**
+     * @param  array<string, string>  $metadata  Merchant-ийн тодорхойлсон key/value.
      * @param  array<string, mixed>  $raw
      */
     public function __construct(
@@ -14,6 +15,7 @@ final class Product extends Data
         public readonly ?string $name,
         public readonly ?string $clientReferenceId,
         array $raw = [],
+        public readonly array $metadata = [],
     ) {
         parent::__construct($raw);
     }
@@ -28,6 +30,7 @@ final class Product extends Data
             name: Arr::get($data, 'name'),
             clientReferenceId: Arr::get($data, 'client_reference_id'),
             raw: $data,
+            metadata: self::metadata(Arr::get($data, 'metadata')),
         );
     }
 }
