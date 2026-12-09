@@ -27,6 +27,7 @@ return redirect()->away($checkout->url);
 - [Захиалга (Subscription)](#захиалга-subscription)
 - [Billable trait](#billable-trait)
 - [Billing portal](#billing-portal)
+- [Төлбөр](#төлбөр)
 - [Webhook](#webhook)
 - [Алдааны боловсруулалт](#алдааны-боловсруулалт)
 - [Хэд хэдэн төсөл](#хэд-хэдэн-төсөл)
@@ -88,6 +89,24 @@ Byl::invoices()->void(5708);      // төлөгдөөгүй нэхэмжлэхи
 Byl::invoices()->delete(5708);
 ```
 
+Өөрийн захиалгын дугаараар (`client_reference_id`) холбож, Byl-ийн ID-г хадгалалгүй лавлана:
+
+```php
+Byl::invoices()->create([
+    'amount' => 25000,
+    'client_reference_id' => "order-{$order->id}",   // 48 тэмдэгт хүртэл
+]);
+
+$invoice = Byl::invoices()->findByClientReferenceId("order-{$order->id}");        // олдоогүй бол NotFoundException
+$invoice = Byl::invoices()->findByClientReferenceIdOrNull("order-{$order->id}");  // олдоогүй бол null
+
+$invoice->clientReferenceId;
+$invoice->payments;         // Collection<Payment> — хариунд ирсэн үед
+$invoice->paymentMethods;   // Collection<PaymentMethod> — хариунд ирсэн үед
+```
+
+Нэг дугаараар хэд хэдэн нэхэмжлэх үүссэн бол хамгийн сүүлийнх нь ирнэ.
+
 Нэхэмжлэх, checkout, portal session объектуудыг controller-оос шууд буцаахад тухайн хуудас руу redirect хийнэ:
 
 ```php
@@ -139,6 +158,22 @@ $checkout->amountTotal;
 $checkout->items;               // Collection<CheckoutItem>
 $checkout->couponCodes;         // Collection<CouponCode>
 $checkout->discountTotal();
+```
+
+Харилцагч дүнгээ өөрөө оруулдаг (хандив, урьдчилгаа) checkout ба нэмэлт асуулт:
+
+```php
+Byl::checkouts()->builder()
+    ->addPriceData(1000, 'Хандив')                       // яг нэг item, тоо ширхэг 1
+    ->openAmount(min: 1000, max: 500000, presetAmounts: [5000, 10000, 50000])
+    ->customField('Таны нэр', key: 'donor_name')          // 3 хүртэл талбар
+    ->customField('Хэмжээ', 'dropdown', key: 'size', options: ['S', 'M', 'L'])
+    ->create();
+
+$checkout = Byl::checkouts()->find(13338);
+$checkout->openAmount;                       // true
+$checkout->minAmount; $checkout->maxAmount; $checkout->presetAmounts;
+$checkout->customFieldValue('donor_name');   // харилцагчийн хариулт
 ```
 
 > **`pending` төлөв.** Банкны дансаар төлөх үед харилцагч «Шилжүүлсэн» гэж мэдэгдсэн ч merchant баталгаажуулаагүй байвал checkout `pending` төлөвтэй байна (`$checkout->isPending()`). Мөнгө баталгаажаагүй тул энэ үед бараа/эрх олгож болохгүй — зөвхөн `checkout.completed` (эсвэл `isComplete()`) дээр олгоно.
@@ -219,9 +254,28 @@ Byl::subscriptions()->startTrial(customerId: 12, price: 'starter_monthly', trial
 // Цуцлах / буцаах (мөчлөгийн төгсгөлд хэрэгжинэ)
 Byl::subscriptions()->cancel(4);
 Byl::subscriptions()->resume(4);
+
+// Мөчлөгийн төгсгөлд өөр үнэ рүү шилжихээр товлох (жш: багц бууруулах).
+// Одоо юу ч нэхэмжлэхгүй, дараагийн сунгалт шинэ үнээр. Үнийн ID эсвэл lookup key
+$subscription = Byl::subscriptions()->schedule(4, 'basic_monthly');
+$subscription->scheduledPrice?->price->lookupKey;   // 'basic_monthly'
+$subscription->scheduledPrice?->startsAt;           // шилжих огноо (= currentPeriodEnd)
+$subscription->scheduledPrice?->paid;               // дараагийн мөчлөг аль хэдийн төлөгдсөн эсэх
+Byl::subscriptions()->cancelSchedule(4);            // товлолтыг цуцлах
+
+// Grace хугацаа, Byl-ийн тооцсон эрх
+$subscription->graceEndsAt;        // төлөгдөөгүй сунгалтын grace хоног дуусах үе (эсвэл null)
+$subscription->inGracePeriod();    // мөчлөг дууссан ч grace хоногоор эрхтэй
+$subscription->entitled;           // Byl-ийн тооцсон эрх (bool)
+
+// Үнэ, бүтээгдэхүүний metadata
+$subscription->price?->metadata;            // ['seats' => '5']
+$subscription->price?->product?->metadata;
 ```
 
-> Хэрэглэгчийн эрхийг **`subscription.canceled`** webhook ирэх хүртэл нээлттэй байлга — `trialing`, `active`, `past_due` бүгд эрхтэйд тооцогдоно (`isEntitled()`).
+Туршилтын, цуцлах хүсэлттэй, мөчлөг нь дууссан эсвэл дараагийн мөчлөг нь төлөгдсөн захиалгыг товлох боломжгүй (`ValidationException`).
+
+> Хэрэглэгчийн эрхийг **`subscription.canceled`** webhook ирэх хүртэл нээлттэй байлга — `trialing`, `active`, `past_due` бүгд эрхтэйд тооцогдоно. `isEntitled()` нь Byl `entitled` илгээсэн бол түүгээр (мөчлөг, grace хоног дууссаныг төлөв шилжихээс өмнө ч тусгана), үгүй бол төлөвөөр тооцно.
 
 ## Billable trait
 
@@ -308,7 +362,12 @@ return $subscription->swapCheckout('growth_monthly');    // багц солих 
 $subscription->cancel();     // мөчлөгийн төгсгөлд, локал төлөв шууд шинэчлэгдэнэ
 $subscription->resume();
 $subscription->syncFromByl(); // Byl дээрх төлөвөөр дахин таарах
+
+$subscription->swapAtPeriodEnd('basic_monthly');  // мөчлөгийн төгсгөлд солих (одоо төлбөргүй)
+$subscription->cancelScheduledSwap();
 ```
+
+> Локал `byl_subscriptions` хүснэгт товлолт, grace, `entitled`-ийг хадгалдаггүй — `valid()` / `subscribed()` төлөвөөр тооцсоор байна (`entitled` нь цаг хугацаанаас хамаардаг тул хадгалсан утга хуучирна). Byl төлөвийг шилжүүлэхэд webhook-оор шинэчлэгдэнэ. Дэлгэрэнгүйг `asBylSubscription()`-аар уншина.
 
 > **Cashier-аас ялгаатай тал:** Монголд автомат суутгал байдаггүй тул `swap()`, `renew()` нь шууд төлбөр авахын оронд **checkout буцаадаг** (`swapCheckout()`, `renewCheckout()`) — хэрэглэгч төлбөрөө өөрөө төлнө.
 
@@ -319,6 +378,7 @@ $subscription->syncFromByl(); // Byl дээрх төлөвөөр дахин та
 | `$user->newSubscription(...)->checkout()` | `$user->newSubscription('starter_monthly')->checkout()` |
 | `$user->newSubscription(...)->trialDays(14)->create()` | `$user->newSubscription('starter_monthly')->startTrial(14)` |
 | `$subscription->swap($price)` | `$subscription->swapCheckout($price)` |
+| — | `$subscription->swapAtPeriodEnd($price)` |
 | — | `$subscription->renewCheckout($cycles)` |
 | `$user->redirectToBillingPortal()` | `$user->redirectToBillingPortal()` |
 | `$user->createAsStripeCustomer()` | `$user->createOrGetBylCustomer()` |
@@ -375,6 +435,33 @@ $session->url;
 $session->expiresAt;
 ```
 
+## Төлбөр
+
+Нэхэмжлэхийг Byl-ийн хуудас руу шилжүүлэлгүй өөрийн хуудсан дээрээ төлүүлэх:
+
+```php
+use Byl\Laravel\Enums\PaymentMethodType;
+
+$created = Byl::payments()->create($invoice->id, PaymentMethodType::Qpay);   // qpay | golomt | pocket | bank_transfer
+
+$created->payment->id;      // UUID
+$created->qrText();         // QPay QR-ийн текст
+$created->qrImage();        // base64 PNG
+$created->deeplinks();      // банкны апп-уудын холбоос
+$created->redirectUrl;      // Golomt (карт)-ийн төлбөрийн хуудас, бусад дээр null
+$created->gatewayResponse;  // төлбөрийн хэрэгслийн түүхий хариу (Pocket-ийн QR г.м.)
+```
+
+Банкны шилжүүлгийг өөрийн системээс баталгаажуулах/татгалзах (`payment.awaiting_verification` webhook-ийн дараа):
+
+```php
+Byl::payments()->confirmBankTransfer($payment->id, receivedAmount: 150000);
+Byl::payments()->confirmBankTransfer($payment->id, 149000, acknowledgeMismatch: true); // дүн зөрсөн ч хүлээж авах
+Byl::payments()->rejectBankTransfer($payment->id, 'Шилжүүлэг дансанд ороогүй');
+```
+
+Баталгаажуулахад ердийн `checkout.completed` / `invoice.paid` webhook явна. Аль хэдийн шийдэгдсэн бол `ConflictException` (`errorCode()` = `already_settled`), дүн зөрсөн эсвэл банкны шилжүүлэг биш бол `ValidationException`.
+
 ## Webhook
 
 Package нь `POST /byl/webhook` endpoint-ийг автоматаар бүртгэж, `Byl-Signature` гарын үсгийг шалгаад Laravel event болгон илгээнэ. Byl веб хуудсанд webhook нэмэхдээ энэ хаягийг бүртгэнэ.
@@ -411,6 +498,9 @@ Event классууд (`Byl\Laravel\Events\`):
 | `SubscriptionRenewalDue` | `subscription.renewal_due` |
 | `SubscriptionPastDue` | `subscription.past_due` |
 | `SubscriptionCanceled` | `subscription.canceled` |
+| `SubscriptionGraceEnding` | `subscription.grace_ending` — grace хоног маргааш дуусна |
+| `SubscriptionWinbackDue` | `subscription.winback_due` — цуцлагдсан харилцагчийг буцаан урих үе |
+| `ProductStockLow` | `product.stock_low` — `$event->product`, `$event->remainingStock` |
 | `PaymentAwaitingVerification` | `payment.awaiting_verification` |
 | `PaymentVerificationDue` | `payment.verification_due` |
 | `WebhookReceived` | бүх event (танигдаагүй төрөл ч) |
@@ -425,6 +515,7 @@ use Byl\Laravel\Events\PaymentAwaitingVerification;
 Event::listen(function (PaymentAwaitingVerification $event) {
     $payment = $event->payment;
 
+    $payment->id;                // UUID
     $payment->status;            // PaymentStatus::Pending
     $payment->reference;         // '482913' — шилжүүлгийн лавлагаа
     $payment->amount;            // 150000.0
@@ -440,7 +531,7 @@ Event::listen(function (PaymentAwaitingVerification $event) {
 });
 ```
 
-> Энэ хоёр event нь **төлбөр төлөгдсөн гэсэн үг биш** — merchant Byl дээр баталгаажуулсны дараа `checkout.completed` / `invoice.paid` ирнэ. Эрхийг зөвхөн тэр үед олгоно.
+> Энэ хоёр event нь **төлбөр төлөгдсөн гэсэн үг биш** — merchant Byl дээр (эсвэл [`Byl::payments()->confirmBankTransfer()`](#төлбөр)-ээр) баталгаажуулсны дараа `checkout.completed` / `invoice.paid` ирнэ. Эрхийг зөвхөн тэр үед олгоно.
 
 Хаяг эсвэл middleware-г тохируулах:
 
@@ -480,6 +571,8 @@ try {
     report($exception);
 }
 ```
+
+Byl домэйн алдаандаа код илгээсэн бол (`{"error": "already_settled", ...}`) `$exception->errorCode()`-оор уншина.
 
 | Exception | Статус |
 | --- | --- |
@@ -535,6 +628,13 @@ $byl->assertNotSent('POST', 'checkouts');
 $byl->assertSentCount(1);
 $byl->assertSentForProject(7, 'POST', 'invoices');
 $byl->recorded('POST', 'invoices');        // Collection
+
+// Захиалгын товлолт, төлбөр
+$byl->assertPriceScheduled(4, 'basic_monthly');
+$byl->assertScheduleCanceled(4);
+$byl->assertPaymentCreated(fn (array $payload) => $payload['method'] === 'qpay');
+$byl->assertBankTransferConfirmed($paymentId);
+$byl->assertBankTransferRejected($paymentId);
 ```
 
 Webhook-ийг гарын үсэгтэйгээр туршина:
@@ -556,7 +656,7 @@ it('захиалга цуцлагдахад эрх хаагдана', function (
 });
 ```
 
-`FakeWebhook::invoicePaid()`, `FakeWebhook::checkoutCompleted()`, `FakeWebhook::make($type, $object, $data)` мөн бэлэн байна. Payload-ыг `InvoiceFactory`, `CheckoutFactory`, `CustomerFactory`, `SubscriptionFactory` (`Byl\Laravel\Testing\`) хэлбэрээр өөрчилнө — тэдгээр нь Byl-ээс ирдэг бодит payload-ийн бүтцийг (харилцагч нь `customer` объект, бүтээгдэхүүн нь `product` объект, үнэ нь `price` объект) хуулбарладаг.
+`FakeWebhook::invoicePaid()`, `FakeWebhook::checkoutCompleted()`, `FakeWebhook::payment($type)`, `FakeWebhook::productStockLow(['stock' => 3])`, `FakeWebhook::make($type, $object, $data)` мөн бэлэн байна. Payload-ыг `InvoiceFactory`, `CheckoutFactory`, `CustomerFactory`, `SubscriptionFactory` (`withScheduledPrice()` зэрэг), `PaymentFactory` (`Byl\Laravel\Testing\`) хэлбэрээр өөрчилнө — тэдгээр нь Byl-ээс ирдэг бодит payload-ийн бүтцийг (харилцагч нь `customer` объект, бүтээгдэхүүн нь `product` объект, үнэ нь `price` объект) хуулбарладаг.
 
 Lookup key тохируулаагүй үнийг симуляц хийх:
 

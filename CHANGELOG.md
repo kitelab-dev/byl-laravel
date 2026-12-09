@@ -2,6 +2,78 @@
 
 Бүх томоохон өөрчлөлтийг энд бүртгэнэ.
 
+## v0.2.0
+
+Byl-ийн project API ба webhook-д нэмэгдсэн боломжуудыг SDK-д оруулав. Бүх
+шинэ талбар нэмэлт — хуучин хариунд байхгүй бол `null` / `[]` болно.
+
+### Засвар (анхаарах)
+
+- **`Data\Payment::$id` нь `?string` (UUID) боллоо.** Byl-ийн төлбөрийн ID
+  UUID боловч SDK `int` болгон хувиргаж байсан тул `"01a2…"` → `1` гэх мэт
+  буруу утга өгдөг байв. `$payment->id`-г `int`-ээр зарласан код байвал
+  `string` болгоно уу. `Testing\PaymentFactory`-ийн анхдагч ID ч UUID.
+- `Data\Subscription::isEntitled()` нь Byl-ийн тооцсон `entitled`-ийг
+  илүүд үзнэ — мөчлөг ба grace хоног дууссаныг төлөв шилжихээс өмнө ч
+  тусгана. `entitled` ирээгүй (хуучин) хариу дээр өмнөх шигээ төлөвөөр.
+
+### Захиалга
+
+- `Subscriptions::schedule($id, $price)` — мөчлөгийн төгсгөлд өөр үнэ рүү
+  шилжихээр товлоно (үнийн ID эсвэл lookup key); `cancelSchedule($id)`.
+- `Billing\Models\Subscription::swapAtPeriodEnd($price)`,
+  `cancelScheduledSwap()`.
+- `Data\Subscription`: `scheduledPrice` (шинэ `Data\ScheduledPrice`:
+  `price`, `startsAt`, `paid`), `graceEndsAt`, `entitled`;
+  `hasScheduledPrice()`, `inGracePeriod()`.
+- `Data\Price::$metadata`, `Data\Product::$metadata`.
+- Локал `byl_subscriptions` хүснэгт өөрчлөгдөөгүй — migration шаардлагагүй.
+
+### Нэхэмжлэх
+
+- `Invoices::findByClientReferenceId($ref)` /
+  `findByClientReferenceIdOrNull($ref)`.
+- `Data\Invoice`: `clientReferenceId`, `payments` (`Collection<Payment>`),
+  `paymentMethods` (`Collection<PaymentMethod>`, шинэ `Data\PaymentMethod`).
+
+### Төлбөр
+
+- **`Endpoints\Payments`** (шинэ, `Byl::payments()`):
+  `create($invoiceId, $method)` → `Data\CreatedPayment` (`payment`,
+  `redirectUrl`, `qrText()`, `qrImage()`, `deeplinks()`),
+  `confirmBankTransfer($id, $receivedAmount, $acknowledgeMismatch)`,
+  `rejectBankTransfer($id, $reason)`.
+- `Enums\PaymentMethodType` (шинэ) — `qpay`, `golomt`, `pocket`,
+  `bank_transfer`.
+- `Data\Payment` банкны мэдээллийг `driver_data`-аас ч уншина.
+- `ApiException::errorCode()` — Byl-ийн `{"error": "..."}` код
+  (жш: `already_settled`).
+
+### Checkout
+
+- `Data\Checkout`: `openAmount`, `minAmount`, `maxAmount`,
+  `presetAmounts`, `customFields`, `customFieldValue($key)`.
+- `CheckoutBuilder::openAmount($min, $max, $presetAmounts)`,
+  `customField($label, $type, $key, $optional, $options)`.
+
+### Webhook
+
+- Шинэ event: `Events\SubscriptionGraceEnding`
+  (`subscription.grace_ending`), `Events\SubscriptionWinbackDue`
+  (`subscription.winback_due`), `Events\ProductStockLow`
+  (`product.stock_low` — `product`, `remainingStock`).
+- `WebhookEvent::product()`; `resource()` нь `product` объектод
+  `Data\Product` буцаана.
+
+### Тест
+
+- `BylFake`: шинэ endpoint-уудын өгөгдмөл хариу ба
+  `assertPriceScheduled()`, `assertScheduleCanceled()`,
+  `assertPaymentCreated()`, `assertBankTransferConfirmed()`,
+  `assertBankTransferRejected()`.
+- `FakeWebhook::payment()`, `FakeWebhook::productStockLow()`,
+  `SubscriptionFactory::withScheduledPrice()`.
+
 ## v0.1.3
 
 - **Банкны шилжүүлгийн (`bank_transfer`) дэмжлэг.** Byl дээр банкны дансаар
