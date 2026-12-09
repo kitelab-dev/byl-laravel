@@ -7,6 +7,7 @@ use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 final class Invoice extends Data implements Responsable
 {
@@ -14,6 +15,8 @@ final class Invoice extends Data implements Responsable
 
     /**
      * @param  array<string, mixed>  $raw
+     * @param  Collection<int, Payment>  $payments  Хариунд ирсэн үед л дүүрнэ.
+     * @param  Collection<int, PaymentMethod>  $paymentMethods  Хариунд ирсэн үед л дүүрнэ.
      */
     public function __construct(
         public readonly ?int $id,
@@ -29,6 +32,9 @@ final class Invoice extends Data implements Responsable
         public readonly ?Carbon $createdAt,
         public readonly ?Carbon $updatedAt,
         array $raw = [],
+        public readonly ?string $clientReferenceId = null,
+        public readonly Collection $payments = new Collection,
+        public readonly Collection $paymentMethods = new Collection,
     ) {
         parent::__construct($raw);
     }
@@ -54,6 +60,17 @@ final class Invoice extends Data implements Responsable
             createdAt: self::date(Arr::get($data, 'created_at')),
             updatedAt: self::date(Arr::get($data, 'updated_at')),
             raw: $data,
+            clientReferenceId: Arr::get($data, 'client_reference_id') !== null
+                ? (string) Arr::get($data, 'client_reference_id')
+                : null,
+            payments: collect(Arr::get($data, 'payments') ?? [])
+                ->filter(fn ($payment) => is_array($payment))
+                ->map(fn (array $payment) => Payment::fromArray($payment))
+                ->values(),
+            paymentMethods: collect(Arr::get($data, 'payment_methods') ?? [])
+                ->filter(fn ($method) => is_array($method))
+                ->map(fn (array $method) => PaymentMethod::fromArray($method))
+                ->values(),
         );
     }
 
