@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Byl\Laravel\Endpoints\Customers customers()
  * @method static \Byl\Laravel\Endpoints\Subscriptions subscriptions()
  * @method static \Byl\Laravel\Endpoints\BillingPortal billingPortal()
+ * @method static \Byl\Laravel\Endpoints\Payments payments()
  * @method static array get(string $path, array $query = [])
  * @method static array post(string $path, array $payload = [])
  * @method static array delete(string $path)

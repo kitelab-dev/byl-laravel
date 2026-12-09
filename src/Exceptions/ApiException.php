@@ -60,6 +60,17 @@ class ApiException extends RuntimeException implements BylException
         return $this->errors;
     }
 
+    /**
+     * Byl-ийн домэйн алдааны код (`{"error": "already_settled", ...}`) —
+     * байхгүй бол `null`.
+     */
+    public function errorCode(): ?string
+    {
+        $error = $this->response?->json('error');
+
+        return is_string($error) ? $error : null;
+    }
+
     public function response(): ?Response
     {
         return $this->response;
