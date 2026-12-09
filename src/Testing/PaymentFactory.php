@@ -8,7 +8,7 @@ use Illuminate\Support\Carbon;
  * Тестэд зориулсан төлбөрийн payload. Бүтэц нь Byl-ийн
  * `payment.awaiting_verification` / `payment.verification_due` webhook-ийн
  * `data.object`-той ижил — дүн нь string, огноо нь ISO хэлбэртэй, төлбөр
- * хамаарах checkout/нэхэмжлэх нь `payable` объектоор ирдэг.
+ * хамаарах checkout/нэхэмжлэх нь `payable` объектоор ирдэг. ID нь UUID.
  */
 class PaymentFactory
 {
@@ -21,7 +21,7 @@ class PaymentFactory
     public static function make(array $attributes = [], string $baseUrl = 'https://byl.mn'): array
     {
         return array_merge([
-            'id' => 4021,
+            'id' => '01a25409-5371-7204-8195-f72e983ae2f7',
             'project_id' => 1,
             'status' => 'pending',
             'driver' => 'bank_transfer',
