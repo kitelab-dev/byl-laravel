@@ -66,6 +66,32 @@ class FakeWebhook
     }
 
     /**
+     * Банкны шилжүүлгийн event (`payment.awaiting_verification`, `payment.verification_due`).
+     *
+     * @param  array<string, mixed>  $payment
+     */
+    public static function payment(WebhookEventType|string $type, array $payment = []): self
+    {
+        return new self($type, 'payment', PaymentFactory::awaitingVerification($payment));
+    }
+
+    /**
+     * `product.stock_low` — `stock` нь үлдэгдэл.
+     *
+     * @param  array<string, mixed>  $product
+     */
+    public static function productStockLow(array $product = []): self
+    {
+        return new self(WebhookEventType::ProductStockLow, 'product', array_merge([
+            'id' => 7,
+            'project_id' => 1,
+            'name' => 'Starter багц',
+            'client_reference_id' => null,
+            'stock' => 5,
+        ], $product));
+    }
+
+    /**
      * Дурын төрлийн event.
      *
      * @param  array<string, mixed>  $object
