@@ -187,6 +187,41 @@ class BylFake
     }
 
     /**
+     * @param  int|string|null  $price  Үнийн ID эсвэл lookup key — өгвөл тэр үнэ рүү товлосныг шалгана.
+     */
+    public function assertPriceScheduled(int|string $subscriptionId, int|string|null $price = null): static
+    {
+        return $this->assertSent('POST', "subscriptions/{$subscriptionId}/schedule", $price === null
+            ? null
+            : fn (array $payload) => is_numeric($price)
+                ? (int) ($payload['price_id'] ?? 0) === (int) $price
+                : ($payload['price'] ?? null) === $price);
+    }
+
+    public function assertScheduleCanceled(int|string $subscriptionId): static
+    {
+        return $this->assertSent('DELETE', "subscriptions/{$subscriptionId}/schedule");
+    }
+
+    /**
+     * @param  (callable(array<string, mixed>, Request): bool)|null  $callback
+     */
+    public function assertPaymentCreated(?callable $callback = null): static
+    {
+        return $this->assertSent('POST', 'payments', $callback);
+    }
+
+    public function assertBankTransferConfirmed(string $paymentId): static
+    {
+        return $this->assertSent('POST', "payments/{$paymentId}/bank-transfer/confirm");
+    }
+
+    public function assertBankTransferRejected(string $paymentId): static
+    {
+        return $this->assertSent('POST', "payments/{$paymentId}/bank-transfer/reject");
+    }
+
+    /**
      * @param  (callable(array<string, mixed>, Request): bool)|null  $callback
      */
     public function assertPortalSessionCreated(?callable $callback = null): static
@@ -269,6 +304,13 @@ class BylFake
             $method === 'POST' && $path === 'invoices' => $this->data(
                 InvoiceFactory::make($payload + ['id' => $this->nextId()]), 201
             ),
+            $method === 'GET' && Str::is('invoices/by-client-reference-id/*', $path) => $this->data(
+                InvoiceFactory::make([
+                    'id' => $this->nextId(),
+                    'status' => 'open',
+                    'client_reference_id' => rawurldecode((string) Str::afterLast($path, '/')),
+                ])
+            ),
             $method === 'GET' && Str::is('invoices/*', $path) => $this->data(
                 InvoiceFactory::make(['id' => $id, 'status' => 'open'])
             ),
@@ -319,6 +361,26 @@ class BylFake
             $method === 'POST' && Str::is('subscriptions/*/resume', $path) => $this->data(
                 SubscriptionFactory::make(['id' => $this->idFrom($path, 1), 'canceled_at' => null])
             ),
+            $method === 'POST' && Str::is('subscriptions/*/schedule', $path) => $this->data(
+                SubscriptionFactory::withScheduledPrice(
+                    array_filter([
+                        'id' => isset($payload['price_id']) ? (int) $payload['price_id'] : null,
+                        'lookup_key' => $payload['price'] ?? null,
+                    ], fn ($value) => $value !== null),
+                    ['id' => $this->idFrom($path, 1)],
+                )
+            ),
+            $method === 'DELETE' && Str::is('subscriptions/*/schedule', $path) => $this->data(
+                SubscriptionFactory::make(['id' => $this->idFrom($path, 1)])
+            ),
+
+            $method === 'POST' && $path === 'payments' => $this->createdPayment($payload),
+            $method === 'POST' && Str::is('payments/*/bank-transfer/confirm', $path) => $this->data(
+                PaymentFactory::paid(['id' => (string) $this->idFrom($path, 2)])
+            ),
+            $method === 'POST' && Str::is('payments/*/bank-transfer/reject', $path) => $this->data(
+                PaymentFactory::awaitingVerification(['id' => (string) $this->idFrom($path, 2), 'status' => 'failed'])
+            ),
 
             $method === 'POST' && $path === 'billing-portal/sessions' => $this->data([
                 'url' => rtrim((string) $this->config->get('byl.base_url'), '/').'/h/billing-portal/'.Str::random(64),
@@ -329,6 +391,42 @@ class BylFake
                 'message' => sprintf('BylFake: [%s %s] endpoint-д өгөгдмөл хариу тодорхойлогдоогүй.', $method, $path),
             ], 404),
         };
+    }
+
+    /**
+     * `POST payments`-ийн хариу: QPay дээр QR, Golomt дээр redirect хаяг.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function createdPayment(array $payload): PromiseInterface
+    {
+        $method = (string) ($payload['method'] ?? $payload['gateway'] ?? 'qpay');
+
+        $payment = PaymentFactory::forInvoice([
+            'id' => (string) Str::uuid(),
+            'driver' => $method,
+            'payable' => [
+                'type' => 'invoice',
+                'id' => $payload['invoice_id'] ?? null,
+            ],
+        ]);
+
+        if ($method !== 'bank_transfer') {
+            $payment = array_merge($payment, ['reference' => null, 'bank_name' => null, 'account_number' => null]);
+        }
+
+        return Factory::response([
+            'data' => $payment,
+            // Golomt (карт) банкны төлбөрийн хуудас руу шилжүүлдэг.
+            'redirect_url' => $method === 'golomt'
+                ? 'https://ecommerce.golomtbank.com/payment/mn/'.Str::random(32)
+                : null,
+            'gateway_response' => $method === 'qpay' ? [
+                'qr_text' => 'fake-qr-'.Str::random(16),
+                'qr_image' => base64_encode('fake-qr-image'),
+                'urls' => [],
+            ] : null,
+        ]);
     }
 
     /**

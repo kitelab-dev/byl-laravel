@@ -114,3 +114,63 @@ it('fake нь Http::fake-тэй нэг Factory дээр ажиллана', funct
 
     Http::assertSentCount(1);
 });
+
+it('fake нь товлох, нэхэмжлэх лавлах, төлбөрийн endpoint-уудыг боловсруулна', function () {
+    $fake = Byl::fake();
+
+    $scheduled = Byl::subscriptions()->schedule(4, 'basic_monthly');
+    $unscheduled = Byl::subscriptions()->cancelSchedule(4);
+    $invoice = Byl::invoices()->findByClientReferenceId('order-1024');
+    $created = Byl::payments()->create($invoice->id, 'qpay');
+    $confirmed = Byl::payments()->confirmBankTransfer('01a25409-5371-7204-8195-f72e983ae2f7', 150000);
+    $rejected = Byl::payments()->rejectBankTransfer('01a24ccd-caf1-7666-9a6b-a48fd5825a38', 'Ирээгүй');
+
+    expect($scheduled->id)->toBe(4)
+        ->and($scheduled->scheduledPrice?->price->lookupKey)->toBe('basic_monthly')
+        ->and($unscheduled->scheduledPrice)->toBeNull()
+        ->and($invoice->clientReferenceId)->toBe('order-1024')
+        ->and($created->payment->id)->not->toBeNull()
+        ->and($created->payment->payableId())->toBe($invoice->id)
+        ->and($created->qrText())->not->toBeNull()
+        ->and($confirmed->id)->toBe('01a25409-5371-7204-8195-f72e983ae2f7')
+        ->and($confirmed->isPaid())->toBeTrue()
+        ->and($rejected->id)->toBe('01a24ccd-caf1-7666-9a6b-a48fd5825a38')
+        ->and($rejected->status?->value)->toBe('failed');
+
+    $fake->assertPriceScheduled(4)
+        ->assertPriceScheduled(4, 'basic_monthly')
+        ->assertScheduleCanceled(4)
+        ->assertPaymentCreated(fn (array $payload) => $payload['method'] === 'qpay')
+        ->assertBankTransferConfirmed('01a25409-5371-7204-8195-f72e983ae2f7')
+        ->assertBankTransferRejected('01a24ccd-caf1-7666-9a6b-a48fd5825a38');
+});
+
+it('fake товлолтыг үнийн ID-гээр шалгана', function () {
+    $fake = Byl::fake();
+
+    $subscription = Byl::subscriptions()->schedule(4, 9);
+
+    expect($subscription->scheduledPrice?->price->id)->toBe(9);
+
+    $fake->assertPriceScheduled(4, 9);
+});
+
+it('fake банкны шилжүүлгийн төлбөр дээр QR буцаахгүй', function () {
+    Byl::fake();
+
+    $created = Byl::payments()->create(71, 'bank_transfer');
+
+    expect($created->qrText())->toBeNull()
+        ->and($created->payment->isBankTransfer())->toBeTrue()
+        ->and($created->payment->reference)->not->toBeNull();
+});
+
+it('fake Golomt төлбөр дээр redirect хаяг буцаана', function () {
+    Byl::fake();
+
+    $created = Byl::payments()->create(71, 'golomt');
+
+    expect($created->redirectUrl)->toStartWith('https://')
+        ->and($created->qrText())->toBeNull()
+        ->and($created->payment->driver)->toBe('golomt');
+});
